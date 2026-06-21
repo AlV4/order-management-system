@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
+use Modules\Catalog\Database\Seeders\CatalogDatabaseSeeder;
 
 class DatabaseSeeder extends Seeder
 {
@@ -15,11 +16,15 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
         User::factory()->create([
             'name' => 'Test User',
             'email' => 'test@example.com',
+        ]);
+
+        // Demo catalog data (categories + products). Order demo data is not
+        // seeded: orders are created through the storefront/admin flow.
+        $this->call([
+            CatalogDatabaseSeeder::class,
         ]);
     }
 }
