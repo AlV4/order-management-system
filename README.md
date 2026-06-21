@@ -173,7 +173,7 @@ out-of-stock, to demonstrate the stock guard).
 ## Tests & quality gates
 
 ```bash
-make test     # Pest feature suite  → 56 passed (167 assertions)
+make test     # Pest feature suite  → 54 passed (165 assertions)
 make lint     # code style (Duster) → clean
 make stan     # Larastan level 6    → zero errors
 make check    # all three of the above, in sequence

@@ -146,7 +146,7 @@ root.
     Postgres, end-to-end, plus **snapshot survives a later price/name change**.
 - **Why:** Feature tests prove behaviour through the real seams. The two suites together are the
   decoupling proof: Order runs with a fake (no Catalog code), the integration test runs with the
-  real provider. Current result: **56 passed / 167 assertions**.
+  real provider. Current result: **54 passed / 165 assertions**.
 
 ## 13. Quality gates
 
