@@ -159,8 +159,11 @@ root.
 
 ## 14. CI
 
-- **Requirement:** Automated checks.
-- **Where:** `.github/workflows/ci.yml` — Pest + Duster + Larastan against a PostgreSQL 17
-  service on PHP 8.4.
-- **Why:** The same three gates that pass locally run on every push, so the green state is
-  continuously verified, not a one-off.
+- **Requirement:** Automated checks on push/PR (Pest + Duster + Larastan).
+- **Where:** `.github/workflows/ci.yml` — on every push/PR to `master`/`main`, against a
+  PostgreSQL 17 service on PHP 8.4 + Node 22: installs Composer + npm deps, **compiles
+  front-end assets** (`npm run build`), runs **migrations + seeders**, then the three quality
+  gates — **Pest**, **Duster lint**, and **Larastan**.
+- **Why:** The pipeline mirrors a fresh-environment setup (the brief asks you to test setup on a
+  clean environment), so it verifies not just the three required gates but that the app builds,
+  migrates, and seeds from scratch — continuously, not as a one-off.
