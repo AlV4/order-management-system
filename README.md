@@ -82,7 +82,6 @@ Modules/
 docs/
   adr/                                            # Architecture Decision Records (0000–0003)
   WALKTHROUGH.md                                  # requirement → code → rationale
-  INTERVIEW-PREP.md                               # anticipated defense questions + alternatives
 tests/Feature/CrossModuleOrderIntegrationTest.php # real-provider end-to-end integration
 ```
 
@@ -100,6 +99,32 @@ tests/Feature/CrossModuleOrderIntegrationTest.php # real-provider end-to-end int
 ---
 
 ## Setup & run (from a fresh clone)
+
+A `Makefile` wraps every command below behind short names — `make` (or `make help`) lists them
+all. The fast path:
+
+```bash
+make build    # build the whole app from scratch (deps, containers, key, DB + seed, assets)
+make up       # start it later (copies .env.example → .env on first run)
+make test     # run the full test suite and print the output
+```
+
+Common targets:
+
+| Command       | What it does                                                        |
+|---------------|---------------------------------------------------------------------|
+| `make build`  | Full first-time build from a fresh clone (everything below, in order) |
+| `make up`     | Start the containers; creates `.env` from `.env.example` if missing |
+| `make down`   | Stop and remove the containers                                      |
+| `make fresh`  | Drop, re-migrate and re-seed the database                          |
+| `make test`   | Run the Pest feature suite and print the output                    |
+| `make lint`   | Check code style (Duster) · `make fix` to auto-fix                 |
+| `make stan`   | Static analysis (Larastan level 6)                                 |
+| `make check`  | All quality gates: style + static analysis + tests                |
+| `make user`   | Create a Filament admin user                                       |
+| `make help`   | List all targets                                                   |
+
+### Manual steps (what `make build` wraps)
 
 ```bash
 # 1. Configure environment
@@ -138,7 +163,7 @@ Tip: `alias sail='./vendor/bin/sail'` for interactive sessions.
 - **Email:** `test@example.com`
 - **Password:** `password`
 
-To create another admin user: `./vendor/bin/sail artisan make:filament-user`.
+To create another admin user: `make user` (or `./vendor/bin/sail artisan make:filament-user`).
 
 The seeder also loads demo catalog data: **3 categories and 7 products** (one intentionally
 out-of-stock, to demonstrate the stock guard).
@@ -148,9 +173,18 @@ out-of-stock, to demonstrate the stock guard).
 ## Tests & quality gates
 
 ```bash
-./vendor/bin/sail artisan test --compact     # Pest feature suite  → 56 passed (167 assertions)
-./vendor/bin/sail bin duster lint            # code style          → clean
-./vendor/bin/sail bin phpstan analyse        # Larastan level 6    → zero errors
+make test     # Pest feature suite  → 56 passed (167 assertions)
+make lint     # code style (Duster) → clean
+make stan     # Larastan level 6    → zero errors
+make check    # all three of the above, in sequence
+```
+
+Underlying commands, if you prefer to run them directly:
+
+```bash
+./vendor/bin/sail artisan test --compact
+./vendor/bin/sail bin duster lint
+./vendor/bin/sail bin phpstan analyse
 ```
 
 Run a single module's tests with `--filter`, e.g.
@@ -176,5 +210,3 @@ Isolation + real integration together = the boundary, demonstrated both ways.
 - **[docs/adr/](docs/adr/)** — Architecture Decision Records (context, options, decision, why).
 - **[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md)** — every requirement mapped to where it lives in
   the code and why it's built that way.
-- **[docs/INTERVIEW-PREP.md](docs/INTERVIEW-PREP.md)** — anticipated questions, crisp answers, and
-  the alternatives considered for each major decision.
