@@ -1,59 +1,180 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Merchanto
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A modular e-commerce **Order Management System**, built as a Laravel **modular monolith**.
+This is a technical-assessment submission: alongside working code, it is optimised for
+**clean module boundaries** and the author's ability to **defend every decision** live.
 
-## About Laravel
+The headline design problem — and the most heavily graded one — is letting the **Order**
+module work with products **without ever depending on the Catalog module's internals**. The
+solution is Dependency Inversion through a `Shared` contract + DTO (see
+[ADR-0002](docs/adr/0002-cross-module-communication.md)).
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+---
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Tech stack (exact resolved versions)
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| Concern         | Package / tool                  | Version  |
+|-----------------|---------------------------------|----------|
+| Framework       | laravel/framework               | 12.62.0  |
+| Runtime         | PHP (Sail container)            | 8.4.22   |
+| Local toolchain | laravel/sail (Docker)           | 1.62.0   |
+| Database        | PostgreSQL                      | 17       |
+| Modules         | nwidart/laravel-modules         | 12.0.5   |
+| Admin           | filament/filament               | 4.11.7   |
+| Frontend        | livewire/livewire               | 3.8.1    |
+| Tests           | pestphp/pest                    | 3.8.6    |
+| Livewire tests  | pestphp/pest-plugin-livewire    | 3.0.0    |
+| Static analysis | larastan/larastan (level 6)     | 3.10.0   |
+| Code style      | tightenco/duster                | 3.4.2    |
+| AI docs tooling | laravel/boost                   | 2.4.10   |
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+## Architecture at a glance
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Three modules (via `nwidart/laravel-modules`, `app/` sub-layout):
 
-## Laravel Sponsors
+```
+Order ──depends on──▶ Shared ◀──implements── Catalog
+                  (contracts + DTOs)
+        (Dependency Inversion: both point at the abstraction)
+```
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+- **`Shared`** — the abstraction layer. Holds the `ProductCatalog` contract, the `ProductData`
+  DTO, and domain exceptions. Depends on nothing.
+- **`Catalog`** — Products & Categories. Owns its models, migrations, factories, seeder, Filament
+  CRUD, and the public storefront. **Implements** `ProductCatalog` (binds `CatalogProductService`).
+- **`Order`** — Orders & OrderItems, a guarded status workflow, Filament admin, and the
+  order create/view UI. **Consumes** `ProductCatalog` only — it never names a Catalog class.
 
-### Premium Partners
+### The cross-module solution (in one paragraph)
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+Order reads product data exclusively through `Modules\Shared\Contracts\ProductCatalog`, which
+returns `Modules\Shared\Data\ProductData` DTOs — never Eloquent models. Catalog binds the
+concrete `CatalogProductService` as a singleton; Order injects the **interface**. Order items
+store a **snapshot** (`product_id` as a plain reference with **no cross-module foreign key**,
+plus `product_name`, `unit_price`, `quantity`) captured at order time, so an order is a
+historical record that survives later catalog changes. On confirmation, stock is decremented
+through the contract inside a single `DB::transaction()` with row-level locking; if any item is
+out of stock the whole transaction rolls back and the order stays `pending`. Money is integer
+cents end-to-end to avoid float drift. Full rationale and rejected alternatives:
+[ADR-0002](docs/adr/0002-cross-module-communication.md).
 
-## Contributing
+### Directory map
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```
+app/Providers/Filament/AdminPanelProvider.php    # one admin panel; discovers each module's resources
+Modules/
+  Shared/app/Contracts/ProductCatalog.php         # the boundary interface
+  Shared/app/Data/ProductData.php                 # the DTO crossing the boundary
+  Shared/app/Exceptions/                          # ProductNotFound / ProductOutOfStock
+  Catalog/app/Models/{Product,Category}.php
+  Catalog/app/Services/CatalogProductService.php  # implements ProductCatalog (model → DTO mapping)
+  Catalog/app/Filament/Resources/                 # Product + Category CRUD
+  Catalog/app/Livewire/ProductBrowser.php         # public storefront (/products)
+  Catalog/database/seeders/CatalogDatabaseSeeder.php
+  Order/app/Models/{Order,OrderItem}.php
+  Order/app/Enums/OrderStatus.php                 # backed enum: the workflow + transition guard
+  Order/app/Services/OrderService.php             # the ONLY Order touchpoint to the contract
+  Order/app/Filament/Resources/                   # order admin + confirm/ship/deliver actions
+  Order/app/Livewire/{CreateOrder,ViewOrder}.php  # order create/view
+  Order/tests/Fakes/InMemoryProductCatalog.php    # fake binding — the decoupling proof
+docs/
+  adr/                                            # Architecture Decision Records (0000–0003)
+  WALKTHROUGH.md                                  # requirement → code → rationale
+  INTERVIEW-PREP.md                               # anticipated defense questions + alternatives
+tests/Feature/CrossModuleOrderIntegrationTest.php # real-provider end-to-end integration
+```
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Prerequisites
 
-## Security Vulnerabilities
+- **Docker** (Desktop or Engine) — everything runs in Laravel Sail containers.
+- On Windows, run from **WSL 2** (Ubuntu). The local host PHP/Node toolchain is not used.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+> Port note: the default web port `80` was occupied during development, so this project uses
+> **custom ports** — app on **8080**, Vite on **5174**, PostgreSQL forwarded on **5439**.
+> These are set in `.env` (`APP_PORT`, `VITE_PORT`, `FORWARD_DB_PORT`).
 
-## License
+---
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Setup & run (from a fresh clone)
+
+```bash
+# 1. Configure environment
+cp .env.example .env
+
+# 2. Install PHP dependencies (uses a throwaway Composer container, no host PHP needed)
+docker run --rm -v "$(pwd)":/var/www/html -w /var/www/html \
+  laravelsail/php84-composer:latest composer install --ignore-platform-reqs
+
+# 3. Start the containers
+./vendor/bin/sail up -d
+
+# 4. App key, database, demo data
+./vendor/bin/sail artisan key:generate
+./vendor/bin/sail artisan migrate --seed
+
+# 5. Front-end assets
+./vendor/bin/sail npm install
+./vendor/bin/sail npm run build
+```
+
+Then open the app:
+
+| Surface              | URL                                   |
+|----------------------|---------------------------------------|
+| Storefront (browse)  | http://localhost:8080/products        |
+| Create an order      | http://localhost:8080/orders/create   |
+| Filament admin panel | http://localhost:8080/admin           |
+
+Tip: `alias sail='./vendor/bin/sail'` for interactive sessions.
+
+### Admin login
+
+`artisan migrate --seed` creates a demo user you can log into the Filament panel with:
+
+- **Email:** `test@example.com`
+- **Password:** `password`
+
+To create another admin user: `./vendor/bin/sail artisan make:filament-user`.
+
+The seeder also loads demo catalog data: **3 categories and 7 products** (one intentionally
+out-of-stock, to demonstrate the stock guard).
+
+---
+
+## Tests & quality gates
+
+```bash
+./vendor/bin/sail artisan test --compact     # Pest feature suite  → 56 passed (167 assertions)
+./vendor/bin/sail bin duster lint            # code style          → clean
+./vendor/bin/sail bin phpstan analyse        # Larastan level 6    → zero errors
+```
+
+Run a single module's tests with `--filter`, e.g.
+`./vendor/bin/sail artisan test --filter=Order`.
+
+### The decoupling, proven by tests
+
+Two complementary suites demonstrate genuine Dependency Inversion:
+
+- **Order module tests** (`Modules/Order/tests/`) run entirely against the **fake**
+  `InMemoryProductCatalog` — **zero Catalog code is loaded**. Order is buildable and testable
+  with no Catalog module present.
+- **`tests/Feature/CrossModuleOrderIntegrationTest.php`** wires the **real**
+  `CatalogProductService` over PostgreSQL and exercises the full loop end-to-end, including a
+  test proving an order's snapshot **survives a later catalog price/name change**.
+
+Isolation + real integration together = the boundary, demonstrated both ways.
+
+---
+
+## Comprehension layer (for the live defense)
+
+- **[docs/adr/](docs/adr/)** — Architecture Decision Records (context, options, decision, why).
+- **[docs/WALKTHROUGH.md](docs/WALKTHROUGH.md)** — every requirement mapped to where it lives in
+  the code and why it's built that way.
+- **[docs/INTERVIEW-PREP.md](docs/INTERVIEW-PREP.md)** — anticipated questions, crisp answers, and
+  the alternatives considered for each major decision.
