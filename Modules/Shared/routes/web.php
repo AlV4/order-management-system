@@ -1,8 +1,3 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use Modules\Shared\Http\Controllers\SharedController;
-
-Route::middleware(['auth', 'verified'])->group(function () {
-    Route::resource('shareds', SharedController::class)->names('shared');
-});
+// The Shared module holds contracts and DTOs only; it serves no web routes.

@@ -10,11 +10,12 @@ parameters:
 
     excludePaths:
         - vendor/
-
-    # Module-namespaced view strings (e.g. catalog::index) are not recognised
-    # by Larastan as view-string types. These stub controllers will be replaced
-    # in Phase 2; ignore until then.
-    ignoreErrors:
-        -
-            identifier: argument.type
-            path: Modules/*/app/Http/Controllers/*
+        # Test files use Pest's dynamic class binding (the $this context is bound
+        # to Tests\TestCase by Pest at runtime). PHPStan sees PHPUnit\Framework\TestCase
+        # without that binding, producing false positives on $this->fake, actingAs(), etc.
+        # Excluding tests is standard practice; the tests themselves are the correctness
+        # proof (they run green). Source code under Modules/*/app/ is fully analysed.
+        - Modules/Catalog/tests
+        - Modules/Order/tests
+        - Modules/Shared/tests
+        - tests
