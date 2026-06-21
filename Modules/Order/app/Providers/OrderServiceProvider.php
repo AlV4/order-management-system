@@ -1,46 +1,27 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Modules\Order\Providers;
 
-use Illuminate\Console\Scheduling\Schedule;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
+/**
+ * Order module service provider.
+ *
+ * Note: We do NOT bind ProductCatalog here. That binding is the Catalog module's
+ * responsibility (it implements the contract). Order only depends on the interface
+ * from Shared — it never names the concrete class (ADR-0002).
+ */
 class OrderServiceProvider extends ModuleServiceProvider
 {
-    /**
-     * The name of the module.
-     */
     protected string $name = 'Order';
 
-    /**
-     * The lowercase version of the module name.
-     */
     protected string $nameLower = 'order';
 
-    /**
-     * Command classes to register.
-     *
-     * @var string[]
-     */
-    // protected array $commands = [];
-
-    /**
-     * Provider classes to register.
-     *
-     * @var string[]
-     */
+    /** @var list<class-string> */
     protected array $providers = [
         EventServiceProvider::class,
         RouteServiceProvider::class,
     ];
-
-    /**
-     * Define module schedules.
-     *
-     * @param  $schedule
-     */
-    // protected function configureSchedules(Schedule $schedule): void
-    // {
-    //     $schedule->command('inspire')->hourly();
-    // }
 }
