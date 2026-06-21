@@ -1,4 +1,3 @@
-# CI skeleton completed by ci-devops agent in Phase 7.
 name: CI
 
 on:
