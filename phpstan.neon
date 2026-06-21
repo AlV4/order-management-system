@@ -1,0 +1,20 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app/
+        - Modules/
+
+    level: 6
+
+    excludePaths:
+        - vendor/
+
+    # Module-namespaced view strings (e.g. catalog::index) are not recognised
+    # by Larastan as view-string types. These stub controllers will be replaced
+    # in Phase 2; ignore until then.
+    ignoreErrors:
+        -
+            identifier: argument.type
+            path: Modules/*/app/Http/Controllers/*

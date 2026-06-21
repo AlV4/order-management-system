@@ -1,0 +1,15 @@
+{
+    "include": [
+        "app",
+        "Modules",
+        "config",
+        "database",
+        "routes",
+        "tests"
+    ],
+    "exclude": [
+        "vendor",
+        "node_modules",
+        "storage"
+    ]
+}

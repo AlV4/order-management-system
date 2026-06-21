@@ -1,6 +1,6 @@
 # ADR-0001: Filament module-resource discovery
 
-- **Status:** Proposed (confirm in Phase 1)
+- **Status:** Accepted
 - **Date:** 2026-06-20
 - **Deciders:** architect (orchestrator to ratify)
 

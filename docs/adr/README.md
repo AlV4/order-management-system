@@ -15,9 +15,9 @@ discuss alternatives and trade-offs.
 
 | ADR | Decision | Status |
 |-----|----------|--------|
-| [0000](0000-version-matrix.md) | Lock the version matrix from what Composer resolves; choose the committed Larastan level | _to write in Phase 1_ |
-| [0001](0001-filament-module-resource-discovery.md) | How Filament discovers module resources (native vs bridge package) | **Proposed** |
-| [0002](0002-cross-module-communication.md) | How Order uses Product data without depending on Catalog (the core challenge) | **Proposed** |
+| [0000](0000-version-matrix.md) | Lock the version matrix from what Composer resolves; choose the committed Larastan level | **Accepted** |
+| [0001](0001-filament-module-resource-discovery.md) | How Filament discovers module resources (native vs bridge package) | **Accepted** |
+| [0002](0002-cross-module-communication.md) | How Order uses Product data without depending on Catalog (the core challenge) | **Accepted** |
 
 Add ADRs as real forks appear during the build, e.g.:
 - Money representation (integer cents) and why.
